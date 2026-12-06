@@ -522,7 +522,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '19';
+const APP_VERSION = '20';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -836,6 +836,7 @@ async function resyncInner(){
   try {
     const snap = await FB.fs.getDocsFromServer(FB.itemsCol);
     const o = {}; snap.forEach(d => o[d.id] = d.data());
+    if (!Object.keys(o).length && Object.keys(S.items||{}).length > 3) return;
     S.items = applyPendingTo(o, 'item'); S.lastSync = Date.now(); S.syncErr = ''; persist(); setSync('ok'); render();
   } catch(e){ S.syncErr = (e.code||e.message||'') + ''; setSync('offline'); }
 }
@@ -887,20 +888,22 @@ async function initSync(){
         }
         if (n){ flushPending().then(() => toast(n + (n>1?' itens deste aparelho foram enviados':' item deste aparelho foi enviado') + ' para a nuvem')); }
       }
-      S.items = applyPendingTo(o, 'item'); persist();
+      // lista vinda só do cache (sem confirmação do servidor) pode estar vazia ou incompleta: nunca substitui, só soma
+      const parcial = snap.metadata.fromCache || (!Object.keys(o).length && Object.keys(S.items||{}).length > 3);
+      S.items = applyPendingTo(parcial ? {...(S.items||{}), ...o} : o, 'item'); persist();
       if (!snap.metadata.fromCache){ S.lastSync = Date.now(); S.syncErr = ''; store('lastServerSync', Date.now()); }
       setSync(snap.metadata.fromCache ? 'offline' : 'ok'); render();
       if (!snap.metadata.fromCache){ migrateNotes(); if (Object.keys(pend()).length) flushPending(); }
     }, e => { S.syncErr = (e.code||e.message||'') + ''; setSync('erro'); fsCrashGuard(e.message); });
     const catsBefore = {...(S.cats||{})}; let catsRecovered = false;
-    fs.onSnapshot(catsCol, snap => {
+    fs.onSnapshot(catsCol, {includeMetadataChanges: true}, snap => {
       const o = {}; snap.forEach(d => o[d.id] = d.data());
       if (!snap.metadata.fromCache && !catsRecovered && Object.keys(o).length){
         catsRecovered = true;
         for (const [id, c] of Object.entries(catsBefore)) if (c && !o[id] && !DEFAULT_CATS.some(d => d.id===id)) { markPending('cat', id, c); }
         if (Object.keys(pend()).length) flushPending();
       }
-      if (Object.keys(o).length){ S.cats = applyPendingTo(o, 'cat'); persist(); render(); if (!snap.metadata.fromCache) migrateCatColors(); }
+      if (Object.keys(o).length){ S.cats = applyPendingTo(snap.metadata.fromCache ? {...(S.cats||{}), ...o} : o, 'cat'); persist(); render(); if (!snap.metadata.fromCache) migrateCatColors(); }
     });
     window.addEventListener('online', () => resync());
     S.syncErr = '';
