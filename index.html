@@ -279,13 +279,12 @@ main{display:flex;flex-direction:column;min-width:0;height:100dvh}
 .bar.be{margin-right:6px;border-radius:0 5px 5px 0}
 .bar.bs,.bar.be{background:color-mix(in srgb,var(--c) 34%,var(--surface));color:color-mix(in srgb,var(--c) 55%,var(--text))}
 .bar.bs{box-shadow:inset 3px 0 0 var(--c)}.bar.be{box-shadow:inset -3px 0 0 var(--c)}
-.bar .lb{position:absolute;z-index:3;left:6px;top:0;bottom:0;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;max-width:calc(var(--sp,1) * 100% - 10px);pointer-events:none}
-.bar .lb b{font-size:9px;font-weight:700;letter-spacing:.06em;background:var(--c);color:#fff;padding:2px 5px;border-radius:3px;flex:none}
+.bar .lb{position:absolute;left:6px;right:6px;top:0;bottom:0;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;font-size:10.5px;font-weight:500;pointer-events:none}
+.bar .lb b{font-size:8.5px;font-weight:700;letter-spacing:.07em;background:var(--c);color:#fff;padding:2px 5px;border-radius:3px;flex:none}
 .bar.done .lb b{background:var(--faint)}
-.bar .lb b i{font-style:normal}.bar .lb b .ls{display:none}
 .bar.bs .lb,.bar.be .lb{font-weight:600}
 .bar .lb span{overflow:hidden;text-overflow:ellipsis}
-.bar.mid .lb{opacity:.85}
+.bar.mid .lb{font-size:10px;opacity:.8}
 .bar .pc{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--c);flex:none;display:grid;place-items:center;color:transparent;pointer-events:auto;cursor:pointer;background:transparent}
 .bar .pc svg{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .bar .pc.on{background:var(--c);color:#fff}
@@ -462,10 +461,10 @@ textarea.in{height:auto;min-height:84px;padding:10px 12px;resize:vertical;line-h
   .cell .bars{margin:0 -2px 0;gap:2px}
   .cell .bar{height:13px}
   .cell .bar.bs{margin-left:3px;border-radius:4px 0 0 4px}.cell .bar.be{margin-right:3px;border-radius:0 4px 4px 0}
-  .cell .bar .lb{left:3px;font-size:8.5px;gap:3px}
-  .cell .bar .lb b{font-size:7px;letter-spacing:.03em;padding:1px 3px}
-  .cell .bar.be .lb span,.cell .bar .pc,.cell .bar .lb b .lf{display:none}
-  .cell .bar .lb b .ls{display:inline}
+  .cell .bar .lb{left:2px;right:0;font-size:7px;gap:3px;letter-spacing:-.02em}
+  .cell .bar .lb span{text-overflow:clip}
+  .cell .bar .lb b{font-size:7px;letter-spacing:.04em;padding:1px 3px}
+  .cell .bar.bs .lb span,.cell .bar.be .lb span,.cell .bar .pc{display:none}
   .wcol .bars{width:100%;margin:0 0 6px;order:-1}
   .wcol .bar,.wcol .bar.bs,.wcol .bar.be{margin:0;border-radius:5px}
   .cell .dots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;max-width:34px}
@@ -546,7 +545,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '21';
+const APP_VERSION = '22';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -1147,13 +1146,9 @@ function barsHTML(day, R, rowStart, rowEnd){
   here.forEach(it => {
     const c = cat(it.cat), isS = it.start===day, isE = it.date===day;
     const cls = ['bar', isS?'bs':'', isE?'be':'', !isS&&!isE?'mid':'', it.done?'done':''].join(' ');
-    const showLb = isS || isE || day===rowStart;
-    // até onde o nome pode correr para a direita sem cobrir o último dia
-    const stop = it.date < rowEnd ? iso(addDays(parse(it.date), -1)) : rowEnd;
-    const sp = isE ? 1 : Math.max(1, diffDays(stop, day) + 1);
-    const tag = isS ? '<b>ABRE</b>' : isE ? '<b><i class="lf">ÚLTIMO DIA</i><i class="ls">ÚLT. DIA</i></b>' : '';
+    const tag = isS ? '<b>ABRE</b>' : isE ? '<b>FECHA</b>' : '';
     const chk = isE ? `<i class="pc ${it.done?'on':''}" data-done="${it.id}">${CHK}</i>` : '';
-    const lb = showLb ? `<div class="lb" style="--sp:${sp}">${chk}${tag}<span>${esc(it.title)}</span></div>` : '';
+    const lb = `<div class="lb">${chk}${tag}<span>${esc(it.short || it.title)}</span></div>`;
     const drag = isS ? `data-drag="${it.id}" data-kind="start"` : isE ? `data-drag="${it.id}" data-kind="main"` : '';
     slots[R.lane[it.id]] = `<div class="${cls}" data-r="${it.id}" data-open="${it.id}" ${drag} style="--c:${c.color}" title="${esc(c.name+' · '+it.title)} · ${ddmm(it.start)} → ${ddmm(it.date)}">${lb}</div>`;
   });
@@ -1310,6 +1305,7 @@ function openEditor(id, preset={}){
           <div id="eStartWrap" class="${ranged?'':'hidden'}"><label class="l">Início</label><input type="date" class="in" id="eStart" value="${it.start||''}"></div>
           <div><label class="l" id="eDateLbl">${ranged?'Fim':'Data'}</label><input type="date" class="in" id="eDate" value="${it.date}"></div>
         </div>
+        <div id="eShortWrap" class="${ranged?'':'hidden'}" style="margin-top:10px"><label class="l">Nome na agenda</label><input class="in" id="eShort" maxlength="30" placeholder="Nome curto que aparece em cada dia (ex.: Inscrição HUV)" value="${esc(it.short||'')}"></div>
       </div>
       <div class="f"><label class="l">Repetir?</label>
         <select class="in" id="eRep">${[['','Não repete'],['daily','Todo dia'],['weekdays','Dias úteis (seg a sex)'],['weekly','Toda semana'],['biweekly','A cada 2 semanas'],['monthly','Todo mês (mesmo dia)'],['yearly','Todo ano (mesma data)']].map(([v,l])=>`<option value="${v}" ${((it.repeat||{}).freq||'')===v?'selected':''}>${l}</option>`).join('')}</select>
@@ -1354,13 +1350,13 @@ function openEditor(id, preset={}){
     q('#eRepDaysWrap').classList.toggle('hidden', !['weekly','biweekly'].includes(v));
     q('#eRepUntilWrap').classList.toggle('hidden', !v);
     q('#eRange').classList.toggle('hidden', !!v);
-    if (v){ q('#eRange').classList.remove('on'); q('#eStartWrap').classList.add('hidden'); q('#eDateLbl').textContent = 'Começa em'; } else q('#eDateLbl').textContent = 'Data';
+    if (v){ q('#eRange').classList.remove('on'); q('#eStartWrap').classList.add('hidden'); q('#eShortWrap').classList.add('hidden'); q('#eDateLbl').textContent = 'Começa em'; } else q('#eDateLbl').textContent = 'Data';
   };
   q('#eRepDays').onclick = e => { const b = e.target.closest('[data-wd]'); if(!b) return; const d = +b.dataset.wd; repWd.has(d) ? repWd.delete(d) : repWd.add(d); if (!repWd.size) repWd.add(d); q('#eRepDays').querySelectorAll('button').forEach(x=>x.classList.toggle('on', repWd.has(+x.dataset.wd))); };
   q('#eDate').addEventListener('change', () => { if (!it.repeat && q('#eRep').value && ['weekly','biweekly'].includes(q('#eRep').value) && repWd.size===1){ repWd = new Set([parse(q('#eDate').value).getDay()]); q('#eRepDays').querySelectorAll('button').forEach(x=>x.classList.toggle('on', repWd.has(+x.dataset.wd))); } });
   if ((it.repeat||{}).freq) q('#eDateLbl').textContent = 'Começa em';
   q('#eType').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; it.type = b.dataset.t; q('#eType').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b)); setHint(); };
-  q('#eRange').onclick = () => { const on = !q('#eRange').classList.contains('on'); q('#eRange').classList.toggle('on', on); q('#eStartWrap').classList.toggle('hidden', !on); q('#eDateLbl').textContent = on?'Fim':'Data'; if (on && !q('#eStart').value) q('#eStart').value = q('#eDate').value; };
+  q('#eRange').onclick = () => { const on = !q('#eRange').classList.contains('on'); q('#eRange').classList.toggle('on', on); q('#eStartWrap').classList.toggle('hidden', !on); q('#eShortWrap').classList.toggle('hidden', !on); q('#eDateLbl').textContent = on?'Fim':'Data'; if (on && !q('#eStart').value) q('#eStart').value = q('#eDate').value; };
   q('#eDone').onclick = () => q('#eDone').classList.toggle('on');
   s.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal());
   const save = () => {
@@ -1376,7 +1372,7 @@ function openEditor(id, preset={}){
     if (rf) start = '';
     const repeat = rf ? {freq: rf, ...(['weekly','biweekly'].includes(rf) ? {days:[...repWd].sort()} : {}), ...(q('#eRepUntil').value ? {until:q('#eRepUntil').value} : {})} : null;
     if (!rf) { delete it.doneDates; delete it.exDates; }
-    const out = {...it, repeat, title, date, start, time: tIni, timeEnd: tFim, note:q('#eNote').value.trim(), more:q('#eMore').value.trim(), done: rf ? false : q('#eDone').classList.contains('on')};
+    const out = {...it, repeat, title, date, start, time: tIni, timeEnd: tFim, short: start ? q('#eShort').value.trim() : '', note:q('#eNote').value.trim(), more:q('#eMore').value.trim(), done: rf ? false : q('#eDone').classList.contains('on')};
     if (!rf) delete out.repeat;
     putItem(out); closeModal(); toast(ex?'Alterações salvas':'Compromisso criado');
   };
