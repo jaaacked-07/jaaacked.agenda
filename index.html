@@ -230,7 +230,7 @@ main{display:flex;flex-direction:column;min-width:0;height:100dvh}
 .cal-head .nav2{display:flex;gap:2px}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--line);gap:1px}
 .mgrid .wd{background:var(--surface);font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:10px 10px 8px}
-.cell{background:var(--surface);min-height:118px;padding:6px 6px calc(10px + var(--lanes,0) * 6px);position:relative;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0;transition:background .12s}
+.cell{background:var(--surface);min-height:118px;padding:6px 6px 10px;position:relative;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0;transition:background .12s}
 .cell:hover{background:color-mix(in srgb,var(--surface-2) 60%,var(--surface))}
 .cell.out{background:color-mix(in srgb,var(--surface-2) 45%,var(--surface))}
 .cell.out .dn{color:var(--faint)}
@@ -270,15 +270,34 @@ main{display:flex;flex-direction:column;min-width:0;height:100dvh}
 .dots{display:none}
 
 /* trilha dos prazos de vários dias */
-.rail{position:absolute;left:-1px;right:-1px;bottom:calc(5px + var(--ln) * 6px);height:3px;background:var(--c);z-index:1;cursor:pointer;transition:height .12s,bottom .12s,box-shadow .12s}
-.rail::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}
-.rail.rs{left:12px;border-top-left-radius:3px;border-bottom-left-radius:3px}
-.rail.re{right:12px;border-top-right-radius:3px;border-bottom-right-radius:3px}
-.rail.hl{height:5px;bottom:calc(4px + var(--ln) * 6px);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 28%,transparent)}
 .pill.hl{box-shadow:0 0 0 2px var(--c)}
-.wcol{position:relative;padding-bottom:calc(14px + var(--lanes,0) * 6px)!important}
-.wcol .rail{left:-11px;right:-11px}
-.wcol .rail.rs{left:12px}.wcol .rail.re{right:12px}
+/* faixa de prazo de vários dias: topo do dia, contínua entre os dias */
+.bars{display:flex;flex-direction:column;gap:2px;align-self:stretch;margin:0 -6px 2px}
+.bar{height:20px;position:relative;cursor:pointer;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:color-mix(in srgb,var(--c) 70%,var(--text))}
+.bar.gap{background:none;pointer-events:none}
+.bar.bs{margin-left:6px;border-radius:5px 0 0 5px}
+.bar.be{margin-right:6px;border-radius:0 5px 5px 0}
+.bar.bs,.bar.be{background:color-mix(in srgb,var(--c) 34%,var(--surface));color:color-mix(in srgb,var(--c) 55%,var(--text))}
+.bar.bs{box-shadow:inset 3px 0 0 var(--c)}.bar.be{box-shadow:inset -3px 0 0 var(--c)}
+.bar .lb{position:absolute;z-index:3;left:6px;top:0;bottom:0;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:500;max-width:calc(var(--sp,1) * 100% - 10px);pointer-events:none}
+.bar .lb b{font-size:9px;font-weight:700;letter-spacing:.06em;background:var(--c);color:#fff;padding:2px 5px;border-radius:3px;flex:none}
+.bar.done .lb b{background:var(--faint)}
+.bar .lb b i{font-style:normal}.bar .lb b .ls{display:none}
+.bar.bs .lb,.bar.be .lb{font-weight:600}
+.bar .lb span{overflow:hidden;text-overflow:ellipsis}
+.bar.mid .lb{opacity:.85}
+.bar .pc{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--c);flex:none;display:grid;place-items:center;color:transparent;pointer-events:auto;cursor:pointer;background:transparent}
+.bar .pc svg{width:9px;height:9px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bar .pc.on{background:var(--c);color:#fff}
+.bar.done,.bar.done.bs,.bar.done.be{background:color-mix(in srgb,var(--faint) 18%,var(--surface));color:var(--faint)}
+.bar.done .lb span{text-decoration:line-through}
+.bar.done .pc{border-color:var(--faint)}.bar.done .pc.on{background:var(--faint);color:#fff}
+.bar.hl{outline:2px solid color-mix(in srgb,var(--c) 55%,transparent);outline-offset:-2px}
+.cell.past .bar{filter:saturate(.35);opacity:.6}
+.wcol .bars{margin:0 -9px 2px}
+.wcol .bar.bs{margin-left:9px}.wcol .bar.be{margin-right:9px}
+.wcol .bar{height:22px}
+.wcol{position:relative}
 
 /* week */
 .wgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
@@ -440,10 +459,15 @@ textarea.in{height:auto;min-height:84px;padding:10px 12px;resize:vertical;line-h
   .cell{min-height:56px;padding:5px 2px 6px;align-items:center;gap:4px}
   .cell .dn{font-size:13.5px;width:28px;height:28px}
   .cell .pill,.cell .more,.cell .mids{display:none}
-  .cell .rail{height:2.5px;pointer-events:none}
-  .cell .rail.rs{left:8px}.cell .rail.re{right:8px}
-  .cell{padding-bottom:calc(8px + var(--lanes,0) * 5px)}
-  .cell .rail{bottom:calc(4px + var(--ln) * 5px)}
+  .cell .bars{margin:0 -2px 0;gap:2px}
+  .cell .bar{height:13px}
+  .cell .bar.bs{margin-left:3px;border-radius:4px 0 0 4px}.cell .bar.be{margin-right:3px;border-radius:0 4px 4px 0}
+  .cell .bar .lb{left:3px;font-size:8.5px;gap:3px}
+  .cell .bar .lb b{font-size:7px;letter-spacing:.03em;padding:1px 3px}
+  .cell .bar.be .lb span,.cell .bar .pc,.cell .bar .lb b .lf{display:none}
+  .cell .bar .lb b .ls{display:inline}
+  .wcol .bars{width:100%;margin:0 0 6px;order:-1}
+  .wcol .bar,.wcol .bar.bs,.wcol .bar.be{margin:0;border-radius:5px}
   .cell .dots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;max-width:34px}
   .cell .dots i{width:5px;height:5px;border-radius:50%;background:var(--c)}
   .cell .dots i.ring{background:transparent;box-shadow:inset 0 0 0 1.2px var(--c)}
@@ -522,7 +546,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '20';
+const APP_VERSION = '21';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -1047,6 +1071,7 @@ function rowHTML(it, opts={}){
   if (it.start) meta.push(ddmm(it.start)+' → '+ddmm(it.date));
   if (it.time) meta.push(it.time + (it.timeEnd?'–'+it.timeEnd:''));
   if (it._occ) meta.push('Repete');
+  if (kind==='main' && it.start && it.start < it.date && opts.day === it.date) meta.unshift('Último dia');
   if (kind==='start') meta.unshift(it.start===t ? 'Abre hoje' : 'Abre em '+ddmm(it.start)+', prazo até '+ddmm(it.date));
   if (kind==='mid'){ const tot = diffDays(it.date, it.start)+1, cur = diffDays(opts.day||t, it.start)+1, left = diffDays(it.date, opts.day||t); meta.unshift(`Em andamento · dia ${cur} de ${tot} · ${left===1?'falta 1 dia':'faltam '+left+' dias'}`); }
   const dn = diffDays(it.date, t);
@@ -1056,7 +1081,7 @@ function rowHTML(it, opts={}){
   const chk = true
     ? `<button class="chk ${it.done?'on':''} ${late?'late':''}" data-done="${it.id}" aria-label="${it.done?'Marcar como pendente':'Marcar como feito'}" title="${it.done?'Feito':'Pendente'}">${I.check}</button>`
     : `<span class="chk-sp"></span>`;
-  const cls = ['row', it.done?'done':'', kind!=='main'?'ghost':''].join(' ');
+  const cls = ['row', it.done?'done':'', kind==='mid'?'ghost':''].join(' ');
   const dragAttr = opts.drag ? `data-drag="${it.id}" data-kind="${kind}"` : '';
   return `<div class="${cls}" data-open="${it.id}" ${dragAttr} style="--c:${c.color}">${chk}<span class="bar"></span><div class="body"><div class="t">${esc(it.title)}</div><div class="m">${meta.filter(Boolean).join('<span class="dotsep"></span>')}</div>${it.note&&kind==='main'?`<div class="nt">${esc(it.note)}</div>`:''}</div>${when}</div>`;
 }
@@ -1109,16 +1134,30 @@ function vCal(){
 }
 /* distribui os prazos de vários dias em até 3 "faixas" estáveis */
 function rangeLanes(from, to){
-  const list = itemsArr().filter(visible).filter(it => it.start && it.start <= to && it.date >= from).sort((a,b)=>a.start.localeCompare(b.start) || a.date.localeCompare(b.date));
+  const list = itemsArr().filter(visible).filter(it => it.start && it.start < it.date && it.start <= to && it.date >= from).sort((a,b)=>a.start.localeCompare(b.start) || a.date.localeCompare(b.date));
   const ends = [], lane = {};
   list.forEach(it => { let l = ends.findIndex(e => e < it.start); if (l === -1){ l = ends.length; ends.push(''); } ends[l] = it.date; lane[it.id] = l; });
   return {list: list.filter(it => lane[it.id] < 3), lane};
 }
-function railsHTML(day, R){
+/* faixas no topo do dia: 1º e último dia fortes (ABRE / ÚLTIMO DIA), meio apagado; nome repetido no início de cada semana */
+function barsHTML(day, R, rowStart, rowEnd){
   const here = R.list.filter(it => it.start <= day && day <= it.date);
-  const n = here.length ? Math.max(...here.map(it => R.lane[it.id])) + 1 : 0;
-  const html = here.map(it => `<i class="rail ${it.start===day?'rs':''} ${it.date===day?'re':''}" data-r="${it.id}" data-open="${it.id}" style="--c:${cat(it.cat).color};--ln:${R.lane[it.id]}" title="${esc(cat(it.cat).name+' · '+it.title)} · ${ddmm(it.start)} → ${ddmm(it.date)}"></i>`).join('');
-  return {html, n};
+  if (!here.length) return {html:'', ids:new Set()};
+  const n = Math.max(...here.map(it => R.lane[it.id])) + 1, slots = Array(n).fill('<div class="bar gap"></div>');
+  here.forEach(it => {
+    const c = cat(it.cat), isS = it.start===day, isE = it.date===day;
+    const cls = ['bar', isS?'bs':'', isE?'be':'', !isS&&!isE?'mid':'', it.done?'done':''].join(' ');
+    const showLb = isS || isE || day===rowStart;
+    // até onde o nome pode correr para a direita sem cobrir o último dia
+    const stop = it.date < rowEnd ? iso(addDays(parse(it.date), -1)) : rowEnd;
+    const sp = isE ? 1 : Math.max(1, diffDays(stop, day) + 1);
+    const tag = isS ? '<b>ABRE</b>' : isE ? '<b><i class="lf">ÚLTIMO DIA</i><i class="ls">ÚLT. DIA</i></b>' : '';
+    const chk = isE ? `<i class="pc ${it.done?'on':''}" data-done="${it.id}">${CHK}</i>` : '';
+    const lb = showLb ? `<div class="lb" style="--sp:${sp}">${chk}${tag}<span>${esc(it.title)}</span></div>` : '';
+    const drag = isS ? `data-drag="${it.id}" data-kind="start"` : isE ? `data-drag="${it.id}" data-kind="main"` : '';
+    slots[R.lane[it.id]] = `<div class="${cls}" data-r="${it.id}" data-open="${it.id}" ${drag} style="--c:${c.color}" title="${esc(c.name+' · '+it.title)} · ${ddmm(it.start)} → ${ddmm(it.date)}">${lb}</div>`;
+  });
+  return {html:`<div class="bars">${slots.join('')}</div>`, ids:new Set(here.map(it=>it.id))};
 }
 function vMonth(){
   const c = S.cursor, y = c.getFullYear(), m = c.getMonth();
@@ -1130,18 +1169,18 @@ function vMonth(){
   const RL = rangeLanes(iso(addDays(first, -startDow)), iso(addDays(first, cells-startDow-1)));
   for (let i=0;i<cells;i++){
     const d = addDays(first, i-startDow), s = iso(d);
-    const rl = railsHTML(s, RL);
+    const rl = barsHTML(s, RL, iso(addDays(d, -d.getDay())), iso(addDays(d, 6-d.getDay())));
     const o = occ(s);
-    const main = o.filter(x=>x.kind!=='mid');
+    const main = o.filter(x=>x.kind!=='mid' && !rl.ids.has(x.it.id));
     const show = main.slice(0,3);
     const cls = ['cell', d.getMonth()!==m?'out':'', s<t?'past':'', s===t?'today':'', s===S.sel?'sel':''].join(' ');
-    h += `<div class="${cls}" data-cell="${s}" style="--lanes:${rl.n}">${rl.html}<div class="dn">${d.getDate()}</div>${show.map(pillHTML).join('')}${main.length>3?`<div class="more">+${main.length-3} mais</div>`:''}
+    h += `<div class="${cls}" data-cell="${s}"><div class="dn">${d.getDate()}</div>${rl.html}${show.map(pillHTML).join('')}${main.length>3?`<div class="more">+${main.length-3} mais</div>`:''}
       <div class="dots">${main.slice(0,6).map(x=>`<i class="${x.kind==='start'?'ring':x.it.done?'done':isLate(x.it)?'late':''}" style="--c:${cat(x.it.cat).color}"></i>`).join('')}</div></div>`;
   }
   h += `</div>`;
   // Lista do dia selecionado (sempre visível no celular; no computador também, abaixo da grade)
   if (parse(S.sel).getMonth()!==m) return h;
-  const so = occ(S.sel);
+  const so = occ(S.sel).sort((a,b) => (!!(b.it.start && b.it.start < b.it.date)) - (!!(a.it.start && a.it.start < a.it.date)));
   h += `<div class="dlist-h"><h3>${cap(longDate(S.sel))}</h3><button data-newon="${S.sel}">Adicionar</button></div>
         <div class="list">${so.length?so.map(x=>rowHTML(x.it,{kind:x.kind, day:S.sel, when:x.it.time||'', drag:x.kind!=='mid'})).join(''):'<div class="empty">Nenhum compromisso neste dia.</div>'}</div>
         <p class="kbd" style="margin-top:10px">Para mudar a data, arraste o compromisso para outro dia${'ontouchstart' in window?' (toque e segure)':''}.</p>`;
@@ -1152,8 +1191,8 @@ function vWeek(){
   let h = chipsHTML() + `<div class="wgrid" id="mgrid">`;
   const RL = rangeLanes(iso(a), iso(addDays(a,6)));
   for (let i=0;i<7;i++){
-    const d = addDays(a,i), s = iso(d), o = occ(s).filter(x=>x.kind!=='mid'), rl = railsHTML(s, RL);
-    h += `<div class="wcol ${s===t?'today':''} ${s<t?'past':''}" data-cell="${s}" style="--lanes:${rl.n}">${rl.html}<div class="wh"><b>${d.getDate()}</b><span>${SEM3[d.getDay()]}</span></div><div class="items">${o.map(x=>pillHTML({...x, week:true})).join('')}</div></div>`;
+    const d = addDays(a,i), s = iso(d), rl = barsHTML(s, RL, iso(a), iso(addDays(a,6))), o = occ(s).filter(x=>x.kind!=='mid' && !rl.ids.has(x.it.id));
+    h += `<div class="wcol ${s===t?'today':''} ${s<t?'past':''}" data-cell="${s}"><div class="wh"><b>${d.getDate()}</b><span>${SEM3[d.getDay()]}</span></div>${rl.html}<div class="items">${o.map(x=>pillHTML({...x, week:true})).join('')}</div></div>`;
   }
   return h + '</div>';
 }
