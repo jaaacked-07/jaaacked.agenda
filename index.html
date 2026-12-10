@@ -284,6 +284,12 @@ main{display:flex;flex-direction:column;min-width:0;height:100dvh}
 .bar.plf,.bar.plf.bs,.bar.plf.be{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 10%,var(--surface)) 0 6px,color-mix(in srgb,var(--c) 18%,var(--surface)) 6px 12px);color:var(--muted);box-shadow:none}
 .bar.plf.bs{border-radius:5px 0 0 5px}.bar.plf.be{border-radius:0 5px 5px 0}.bar.plf.bs.be{border-radius:5px}
 .pl-form{display:grid;gap:10px;margin-top:10px}
+/* trocar direto para o Plantonista */
+.plgo{display:flex;align-items:center;justify-content:center;gap:8px;height:38px;border-radius:10px;border:1.5px solid #6B2BD6;color:#6B2BD6;background:transparent;font-weight:600;font-size:14px;margin-top:8px;width:100%}
+.plgo:hover{background:#6B2BD614}
+.plgo svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.plgo.top{width:auto;height:32px;margin:0 0 0 auto;padding:0 12px;font-size:13px;background:#6B2BD6;color:#fff;border:0}
+.icon-btn.eye.off{color:var(--faint)}
 .pl-err{color:var(--danger);font-size:13px}
 /* faixa de prazo de vários dias: topo do dia, contínua entre os dias */
 .bars{display:flex;flex-direction:column;gap:2px;align-self:stretch;margin:0 -6px 2px}
@@ -529,6 +535,7 @@ textarea.in{height:auto;min-height:84px;padding:10px 12px;resize:vertical;line-h
   <aside class="sidebar">
     <div class="brand"><img src="icon-192.png" alt=""><span>Agenda</span><button class="icon-btn side-toggle" data-act="side" title="Recolher barra lateral" aria-label="Recolher barra lateral"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M15.5 10l-2 2 2 2"/></svg></button></div>
     <button class="btn-new" data-act="new"><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Novo compromisso</button>
+    <div id="plSwitch"></div>
     <nav class="nav" id="nav"></nav>
     <div class="mini" id="mini"></div>
     <div id="catsBox"></div>
@@ -561,7 +568,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '23';
+const APP_VERSION = '24';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -923,6 +930,10 @@ async function plLogin(){
   try { S.plErr = ''; await PLF.au.signInWithEmailAndPassword(PLF.auth, plUserEmail(u), pw); toast('Plantonista conectado'); }
   catch(e){ const c = e.code || ''; S.plErr = c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'Usuário ou senha incorretos.' : c.includes('too-many') ? 'Muitas tentativas. Espere alguns minutos.' : c.includes('network') ? 'Sem conexão com a internet.' : 'Não foi possível conectar (' + c + ').'; renderView(); }
 }
+const ARROW_IC = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const EYE_IC = '<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYEOFF_IC = '<svg class="ico" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+function renderPlSwitch(){ const el = $('#plSwitch'); if (el) el.innerHTML = PL.uid ? `<button class="plgo" data-act="plopen">Ir para o Plantonista ${ARROW_IC}</button>` : ''; }
 const APPS_IC = '<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
 
 let _arr = null;
@@ -1174,12 +1185,13 @@ function renderTop(){
     const c = S.cursor;
     title = S.prefs.calMode==='mes' ? cap(MES[c.getMonth()])+' <small style="display:inline;margin-left:6px">'+c.getFullYear()+'</small>' : weekTitle();
     right = `<div class="seg"><button class="${S.prefs.calMode==='mes'?'on':''}" data-calmode="mes">Mês</button><button class="${S.prefs.calMode==='semana'?'on':''}" data-calmode="semana">Semana</button></div>
+             ${PL.uid?`<button class="icon-btn eye ${plOn()?'':'off'}" data-act="pleye" title="${plOn()?'Ocultar plantões':'Mostrar plantões'}" aria-label="${plOn()?'Ocultar plantões':'Mostrar plantões'}">${plOn()?EYE_IC:EYEOFF_IC}</button>`:''}
              <button class="btn-ghost" data-act="today">Hoje</button>
              <button class="icon-btn" data-act="prev" aria-label="Anterior">${I.left}</button><button class="icon-btn" data-act="next" aria-label="Próximo">${I.right}</button>`;
   }
   else if (S.view==='prazos'){ title = 'Prazos'; const n = itemsArr().filter(isOpenPrazo).length; sub = n+' em aberto'; }
   else if (S.view==='ajustes'){ title = 'Ajustes'; }
-  $('#topbar').innerHTML = `<button class="icon-btn side-open" data-act="side" title="Mostrar barra lateral" aria-label="Mostrar barra lateral"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 10l2 2-2 2"/></svg></button><h2>${title}${sub?`<small>${sub}</small>`:''}</h2><div class="tb-right">${right}${searchBox}${searchBtn}${HUB?`<button class="icon-btn" data-act="hub" title="Trocar de app" aria-label="Trocar de app">${APPS_IC}</button>`:''}</div>`;
+  $('#topbar').innerHTML = `<button class="icon-btn side-open" data-act="side" title="Mostrar barra lateral" aria-label="Mostrar barra lateral"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 10l2 2-2 2"/></svg></button><h2>${title}${sub?`<small>${sub}</small>`:''}</h2>${PL.uid?`<button class="plgo top m-only" data-act="plopen">Plantonista ${ARROW_IC}</button>`:''}<div class="tb-right">${right}${searchBox}${searchBtn}${HUB?`<button class="icon-btn" data-act="hub" title="Trocar de app" aria-label="Trocar de app">${APPS_IC}</button>`:''}</div>`;
   const q = $('#q');
   q.addEventListener('input', e => {
     const was = !!S.q.trim(); S.q = e.target.value; const now = !!S.q.trim();
@@ -1395,7 +1407,7 @@ function renderView(){
 }
 function render(){
   if (!S.items) return;
-  try { renderNav(); renderCats(); renderMini(); renderSync(); renderTop(); renderView(); updateBadge(); }
+  try { renderNav(); renderPlSwitch(); renderCats(); renderMini(); renderSync(); renderTop(); renderView(); updateBadge(); }
   catch(e){ console.error(e); const v = $('#view'); if (v && !v.innerHTML.trim()) v.innerHTML = '<div class="empty">Não foi possível mostrar a agenda. Puxe para atualizar ou feche e abra o app.</div>'; }
 }
 
@@ -1940,6 +1952,7 @@ document.addEventListener('click', e => {
     new: () => openEditor(null, {date: S.view==='cal' ? S.sel : todayIso()}),
     hub: () => { location.href = '/'; },
     plin: () => plLogin(),
+    pleye: () => { const h = S.prefs.hidden, on = h.includes('__pl'); S.prefs.hidden = on ? h.filter(x => x !== '__pl') : [...h, '__pl']; savePrefs(); render(); toast(on ? 'Plantões visíveis' : 'Plantões ocultos'); },
     plopen: () => { location.href = PL_URL; },
     plout: () => confirmBox('Desconectar Plantonista', 'Os plantões saem da Agenda. Isso também sai da sua conta do Plantonista neste aparelho (seus dados continuam salvos).', 'Desconectar', () => { if (PLF) PLF.au.signOut(PLF.auth); }),
     prev: () => shift(-1), next: () => shift(1), today: goToday,
