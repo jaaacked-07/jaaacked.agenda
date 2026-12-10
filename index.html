@@ -271,6 +271,20 @@ main{display:flex;flex-direction:column;min-width:0;height:100dvh}
 
 /* trilha dos prazos de vários dias */
 .pill.hl{box-shadow:0 0 0 2px var(--c)}
+/* plantões (vindos do Plantonista): estilo próprio, sempre roxo */
+.pill.plt{background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line));border-left:3px solid var(--c);color:color-mix(in srgb,var(--c) 80%,var(--text))}
+.pill.plt .ph .tg{opacity:1;background:var(--c);color:#fff;padding:2px 5px;border-radius:3px;font-size:8.5px;letter-spacing:.07em}
+.pill.plt .ph em{color:color-mix(in srgb,var(--c) 70%,var(--text));opacity:1}
+.pill.plt.fz{opacity:.55}
+.row.plr .plic{width:22px;height:22px;border-radius:7px;background:var(--c);color:#fff;display:grid;place-items:center;flex:none}
+.row.plr .plic svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.row.plr .t{color:color-mix(in srgb,var(--c) 75%,var(--text))}
+.row.plr .m .tgp{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--c)}
+.row.plr.fz .t{color:var(--muted)}
+.bar.plf,.bar.plf.bs,.bar.plf.be{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 10%,var(--surface)) 0 6px,color-mix(in srgb,var(--c) 18%,var(--surface)) 6px 12px);color:var(--muted);box-shadow:none}
+.bar.plf.bs{border-radius:5px 0 0 5px}.bar.plf.be{border-radius:0 5px 5px 0}.bar.plf.bs.be{border-radius:5px}
+.pl-form{display:grid;gap:10px;margin-top:10px}
+.pl-err{color:var(--danger);font-size:13px}
 /* faixa de prazo de vários dias: topo do dia, contínua entre os dias */
 .bars{display:flex;flex-direction:column;gap:2px;align-self:stretch;margin:0 -6px 2px}
 .bar{height:20px;position:relative;cursor:pointer;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:color-mix(in srgb,var(--c) 70%,var(--text))}
@@ -465,6 +479,7 @@ textarea.in{height:auto;min-height:84px;padding:10px 12px;resize:vertical;line-h
   .cell .bar .lb span{text-overflow:clip}
   .cell .bar .lb b{font-size:7px;letter-spacing:.04em;padding:1px 3px}
   .cell .bar.bs .lb span,.cell .bar.be .lb span,.cell .bar .pc{display:none}
+  .cell .bar.plf .lb span{display:inline}
   .wcol .bars{width:100%;margin:0 0 6px;order:-1}
   .wcol .bar,.wcol .bar.bs,.wcol .bar.be{margin:0;border-radius:5px}
   .cell .dots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;max-width:34px}
@@ -472,6 +487,7 @@ textarea.in{height:auto;min-height:84px;padding:10px 12px;resize:vertical;line-h
   .cell .dots i.ring{background:transparent;box-shadow:inset 0 0 0 1.2px var(--c)}
   .cell .dots i.late{box-shadow:0 0 0 1.2px var(--surface),0 0 0 2.2px var(--danger)}
   .cell .dots i.done{opacity:.35}
+  .cell .dots i.pl{border-radius:1.5px;background:#6B2BD6}
   .cell.today{box-shadow:none}
   .cell.past .dots i{opacity:.6}
   .cell.sel{box-shadow:none}
@@ -545,7 +561,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '22';
+const APP_VERSION = '23';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -791,6 +807,124 @@ function expandSeries(it){
   }
   return out;
 }
+/* =========================================================
+   PLANTONISTA: plantões e folgas da conta dela aparecem aqui só para ver.
+   Criar, editar e marcar pagamento continua no Plantonista.
+   ========================================================= */
+const PL_CFG = { apiKey:"AIzaSyArHABRbjIZi4XfnXoz94JMLbn6wP5SaSQ", authDomain:"plantonista-87e46.firebaseapp.com", projectId:"plantonista-87e46", storageBucket:"plantonista-87e46.firebasestorage.app", messagingSenderId:"584723414839", appId:"1:584723414839:web:eba7a0bac2e1c2d7e3e4b2" };
+const PL_URL = '/plantonista/', PL_COR = '#6B2BD6', PL_FOLGA = '#8C8799', PL_DOM = '@plantonista.app';
+const HUB = (() => { try { return localStorage.getItem('hub.on') === '1'; } catch(e){ return false; } })(); // aberto pela página inicial
+const PL = Object.assign({ uid:null, user:'', plantoes:[], locais:[], modelos:[], ferias:[], cfg:{} }, load('pl', {}), { ready:false, err:'' });
+let PLF = null, plT = null;
+const plSave = () => store('pl', { uid:PL.uid, user:PL.user, plantoes:PL.plantoes, locais:PL.locais, modelos:PL.modelos, ferias:PL.ferias, cfg:PL.cfg });
+const plRender = () => { clearTimeout(plT); plT = setTimeout(() => { if (S.items) render(); }, 60); };
+const plUserEmail = u => (/^[a-z0-9._-]+$/.test(u) && !u.startsWith('xx--') ? u : 'xx--' + [...new TextEncoder().encode(u)].map(b => b.toString(16).padStart(2,'0')).join('')) + PL_DOM;
+const plEmailUser = e => { const l = String(e||'').replace(PL_DOM, ''); if (!l.startsWith('xx--')) return l; try { return new TextDecoder().decode(new Uint8Array(l.slice(4).match(/../g).map(h => parseInt(h,16)))); } catch(x){ return l; } };
+async function plInit(){
+  try {
+    const V = '10.14.1';
+    const [appM, authM, fsM] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)
+    ]);
+    // app padrão com a configuração do Plantonista: usa o mesmo login do Plantonista e da página inicial
+    const app = appM.initializeApp(PL_CFG);
+    let db; try { db = fsM.initializeFirestore(app, { localCache: fsM.memoryLocalCache() }); } catch(e){ db = fsM.getFirestore(app); }
+    const auth = authM.getAuth(app);
+    try { await authM.setPersistence(auth, authM.indexedDBLocalPersistence); } catch(e){}
+    PLF = { app, db, auth, au:authM, fs:fsM, unsubs:[] };
+    authM.onAuthStateChanged(auth, u => {
+      PLF.unsubs.forEach(f => f()); PLF.unsubs = []; PL.ready = true;
+      if (!u){ Object.assign(PL, { uid:null, user:'', plantoes:[], locais:[], modelos:[], ferias:[], cfg:{} }); plSave(); plRender(); return; }
+      if (PL.uid && PL.uid !== u.uid) Object.assign(PL, { plantoes:[], locais:[], modelos:[], ferias:[], cfg:{} });
+      PL.uid = u.uid; PL.user = plEmailUser(u.email); PL.err = '';
+      ['plantoes','locais','modelos','ferias'].forEach(c => PLF.unsubs.push(fsM.onSnapshot(fsM.collection(db, 'users', u.uid, c), { includeMetadataChanges:true }, snap => {
+        if (snap.metadata.fromCache && !snap.size && PL[c].length) return; // lista só do cache, vazia: não apaga o que já está no aparelho
+        PL[c] = snap.docs.map(d => d.data()); plSave(); plRender();
+      }, e => { PL.err = e.code || e.message; plRender(); })));
+      PLF.unsubs.push(fsM.onSnapshot(fsM.doc(db, 'users', u.uid, 'meta', 'config'), d => { PL.cfg = d.exists() ? d.data() : {}; plSave(); }, () => {}));
+      fsM.setDoc(fsM.doc(db, 'users', u.uid), { agenda: USER }, { merge:true }).catch(() => {}); // a página inicial passa a mostrar a Agenda
+      plSave(); plRender();
+    });
+  } catch(e){ PL.err = 'Não foi possível carregar o Plantonista.'; }
+}
+const plOn = () => !!PL.uid && !S.prefs.hidden.includes('__pl');
+const plLoc = id => PL.locais.find(l => l.id === id) || { nome:'Plantão' };
+const plSigla = l => (l.sigla && l.sigla.trim()) || (l.nome || '').split(/\s+/)[0].slice(0, 7);
+const plTagAuto = (nome, l) => { const sg = l ? plSigla(l).toUpperCase() : ''; return (nome || '').split(/[\s·\-\/()]+/).find(x => /^[A-ZÀ-Ú]{2,6}$/.test(x) && x !== sg && x !== 'UPA') || ''; };
+const plTag = p => { if (p.tag != null) return p.tag; const m = PL.modelos.find(x => x.id === p.modeloId); return m ? (m.tag != null ? m.tag : plTagAuto(m.nome, plLoc(m.localId))) : ''; };
+const plNome = p => { const l = plLoc(p.localId), t = plTag(p); return (l.nome || 'Plantão') + (t ? ' · ' + t : ''); };
+const plH = s => !s ? '' : s.endsWith(':00') ? String(+s.slice(0,2)) + 'h' : s.replace(':', 'h');
+const plCruza = p => p.inicio && p.fim && p.fim <= p.inicio && p.fim !== '00:00';
+const plHor = p => p.inicio ? plH(p.inicio) + (plCruza(p) ? ' → ' : '–') + plH(p.fim) : '';
+const plMin = s => { if (!s) return 0; const [h,m] = s.split(':').map(Number); return h*60 + (m||0); };
+const plDur = p => { if (!p.inicio || !p.fim) return 0; let d = plMin(p.fim) - plMin(p.inicio); if (d <= 0) d += 1440; return d; };
+const plFeito = p => Date.now() >= parse(p.data).getTime() + (plMin(p.inicio) + plDur(p)) * 60000;
+const plDay = day => plOn() ? PL.plantoes.filter(p => !p.sal && p.data === day).sort((a,b) => (a.inicio||'').localeCompare(b.inicio||'')) : [];
+const plFolgas = () => plOn() ? PL.ferias.filter(f => f.inicio && f.fim).map(f => ({ id:'plf_'+f.id, _plf:f.id, start:f.inicio, date:f.fim < f.inicio ? f.inicio : f.fim, title:f.desc || 'Folga', short:f.desc || 'Folga', cat:'__plf' })) : [];
+const PL_IC = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>';
+const BRL = v => (+v || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+function plPill(p){
+  return `<div class="pill card plt ${plFeito(p)?'fz':''}" data-pl="${p.id}" style="--c:${PL_COR}" title="Plantão · ${esc(plNome(p))} · ${plHor(p)}"><div class="ph"><b class="tg">Plantão</b><em>${plHor(p)}</em></div><div class="pt">${esc(plNome(p))}</div></div>`;
+}
+function plRow(p, opts={}){
+  const m = ['<span class="tgp">PLANTÃO</span>', plHor(p), p.origem==='coringa' ? 'Coringa' + (p.de ? ' · de ' + esc(p.de) : '') : '', p.dividido ? 'Dividido com ' + esc(p.colega || 'colega') : ''].filter(Boolean);
+  return `<div class="row plr ${plFeito(p)?'fz':''}" data-pl="${p.id}" style="--c:${PL_COR}"><span class="plic">${PL_IC}</span><span class="bar"></span><div class="body"><div class="t">${esc(plNome(p))}</div><div class="m">${m.join('<span class="dotsep"></span>')}</div>${p.nota?`<div class="nt">${esc(p.nota)}</div>`:''}</div>${opts.when?`<div class="when">${opts.when}</div>`:''}</div>`;
+}
+function plDetail(id){
+  const p = PL.plantoes.find(x => x.id === id); if (!p) return;
+  const t = todayIso(), priv = !!PL.cfg.privacidade;
+  const tot = (p.dividido ? (+p.parte||0) : (+p.valor||0)) + (+p.extra||0);
+  const st = p.pago ? `<span class="st ok"><i></i>Pago${p.dataPago?' em '+ddmm(p.dataPago):''}</span>` : (p.prev && p.prev < t) ? `<span class="st late"><i></i>Atrasado (previsto ${ddmm(p.prev)})</span>` : `<span class="st"><i></i>Em aberto${p.prev?' · previsto '+ddmm(p.prev):''}</span>`;
+  const linha = (a, b) => b ? `<dt>${a}</dt><dd>${b}</dd>` : '';
+  const s = openModal(`
+    <div class="m-h"><span class="dt-cat" style="--c:${PL_COR}"><i></i>Plantão</span><button class="icon-btn" data-x aria-label="Fechar">${I.x}</button></div>
+    <div class="m-b">
+      <h2 class="dt-title">${esc(plNome(p))}</h2>
+      <dl class="dt-grid">
+        ${linha('Data', `${dateTag(p.data)}<small>${relLabel(p.data)}</small>`)}
+        ${linha('Horário', `${plHor(p)}<small>${Math.round(plDur(p)/60)}h${plCruza(p)?' · termina no dia seguinte':''}</small>`)}
+        ${linha('Origem', p.origem==='coringa' ? 'Coringa' + (p.de ? ' · de ' + esc(p.de) : '') : p.origem==='fixo' ? 'Fixo' : '')}
+        ${linha('Dividido', p.dividido ? `Com ${esc(p.colega || 'colega')}${priv ? '' : `<small>Sua parte: ${BRL(p.parte)} de ${BRL(p.valor)}</small>`}` : '')}
+        ${linha('Valor', priv ? '<span style="color:var(--faint)">Oculto (privacidade ligada no Plantonista)</span>' : BRL(p.pago ? p.valorPago : tot))}
+        ${linha('Pagamento', priv ? '' : st)}
+      </dl>
+      ${p.nota?`<div class="dt-sec"><h5>Observação</h5><p>${linkify(p.nota)}</p></div>`:''}
+      <p class="kbd" style="margin-top:14px">Para editar ou marcar o pagamento, abra no Plantonista.</p>
+    </div>
+    <div class="m-f"><span class="sp"></span><button class="btn-primary" data-plgo style="background:${PL_COR};color:#fff">Abrir no Plantonista</button></div>`);
+  s.querySelector('.modal').style.maxWidth = '520px';
+  s.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal());
+  s.querySelector('[data-plgo]').onclick = () => { location.href = PL_URL + '?p=' + encodeURIComponent(p.id); };
+}
+function plFolga(fid){
+  const f = PL.ferias.find(x => x.id === fid); if (!f) return;
+  const s = openModal(`
+    <div class="m-h"><span class="dt-cat" style="--c:${PL_FOLGA}"><i></i>Folga · Plantonista</span><button class="icon-btn" data-x aria-label="Fechar">${I.x}</button></div>
+    <div class="m-b"><h2 class="dt-title">${esc(f.desc || 'Folga')}</h2>
+      <dl class="dt-grid"><dt>Período</dt><dd>De ${dateTag(f.inicio)}<br>até ${dateTag(f.fim)}</dd></dl></div>
+    <div class="m-f"><span class="sp"></span><button class="btn-primary" data-plgo style="background:${PL_COR};color:#fff">Abrir no Plantonista</button></div>`, 'sm');
+  s.querySelectorAll('[data-x]').forEach(b => b.onclick = () => closeModal());
+  s.querySelector('[data-plgo]').onclick = () => { location.href = PL_URL; };
+}
+function plCardHTML(){
+  if (PL.uid) return `<div class="card"><h4>Plantonista</h4>
+    <div class="srow"><div class="grow">Conectado como ${esc(PL.user)}<div class="sub">Seus plantões e folgas aparecem no calendário em roxo, só para ver. Para criar, editar ou marcar pagamento, use o Plantonista.</div>${PL.err?`<div class="sub" style="color:var(--danger);margin-top:4px">${esc(PL.err)}</div>`:''}</div></div>
+    <div class="srow"><div class="grow"></div><button class="btn-ghost" data-act="plopen">Abrir Plantonista</button><button class="btn-text danger" data-act="plout">Desconectar</button></div></div>`;
+  return `<div class="card"><h4>Plantonista</h4>
+    <div class="srow"><div class="grow">Ver meus plantões na Agenda<div class="sub">Entre com o usuário e a senha do Plantonista. Os plantões aparecem no calendário, só para ver.</div>
+    <div class="pl-form"><input class="in" id="plU" placeholder="Usuário" autocomplete="username" autocapitalize="none" spellcheck="false"><input class="in" id="plS" type="password" placeholder="Senha" autocomplete="current-password">${S.plErr?`<div class="pl-err">${esc(S.plErr)}</div>`:''}<div><button class="btn-primary" data-act="plin" style="background:${PL_COR};color:#fff">Conectar</button></div></div></div></div></div>`;
+}
+async function plLogin(){
+  const u = ($('#plU').value || '').trim().toLowerCase(), pw = $('#plS').value || '';
+  if (!u || !pw){ S.plErr = 'Preencha usuário e senha.'; return renderView(); }
+  if (!PLF){ S.plErr = 'Sem conexão com o Plantonista. Confira a internet.'; return renderView(); }
+  try { S.plErr = ''; await PLF.au.signInWithEmailAndPassword(PLF.auth, plUserEmail(u), pw); toast('Plantonista conectado'); }
+  catch(e){ const c = e.code || ''; S.plErr = c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'Usuário ou senha incorretos.' : c.includes('too-many') ? 'Muitas tentativas. Espere alguns minutos.' : c.includes('network') ? 'Sem conexão com a internet.' : 'Não foi possível conectar (' + c + ').'; renderView(); }
+}
+const APPS_IC = '<svg class="ico" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>';
+
 let _arr = null;
 function itemsArr(){
   if (_arr) return _arr;
@@ -869,7 +1003,7 @@ async function initSync(){
     const V = '10.14.1';
     const appMod = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
     const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-    const app = appMod.initializeApp(FIREBASE_CONFIG);
+    const app = appMod.initializeApp(FIREBASE_CONFIG, 'agenda');
     // cache só em memória em todos os aparelhos: o cache em disco do Firestore causava travamentos e o erro
     // "INTERNAL ASSERTION FAILED". A cópia local continua salva pelo próprio app (abre na hora, funciona sem internet).
     let db;
@@ -1001,7 +1135,8 @@ function renderCats(){
   const hid = S.prefs.hidden.length;
   let h = `<button class="fold-h ${open?'open':''}" data-fold="foldCats">${CHEV}Categorias${hid?`<span class="fx">${hid} oculta${hid>1?'s':''}</span>`:''}</button>`;
   if (open){
-    h += `<div class="fold-b catlist">${catsArr().map(c=>`<button class="${S.prefs.hidden.includes(c.id)?'off':''}" data-togglecat="${c.id}" style="--c:${c.color}" title="Clique para mostrar ou ocultar"><span class="sw"></span>${esc(c.name)}<span class="n">${counts[c.id]||''}</span><span class="ed" data-editcat="${c.id}">Editar</span></button>`).join('')}
+    const plB = PL.uid ? `<button class="${S.prefs.hidden.includes('__pl')?'off':''}" data-togglecat="__pl" style="--c:${PL_COR}" title="Mostrar ou ocultar plantões"><span class="sw"></span>Plantões<span class="n">${PL.plantoes.filter(p=>!p.sal && p.data>=todayIso()).length||''}</span></button>` : '';
+    h += `<div class="fold-b catlist">${plB}${catsArr().map(c=>`<button class="${S.prefs.hidden.includes(c.id)?'off':''}" data-togglecat="${c.id}" style="--c:${c.color}" title="Clique para mostrar ou ocultar"><span class="sw"></span>${esc(c.name)}<span class="n">${counts[c.id]||''}</span><span class="ed" data-editcat="${c.id}">Editar</span></button>`).join('')}
       <button class="add" data-act="newcat"><span class="sw"></span>Nova categoria</button>
       ${hid?'<button class="add" data-act="allcats" style="color:var(--faint)">Mostrar todas</button>':''}</div>`;
   }
@@ -1044,7 +1179,7 @@ function renderTop(){
   }
   else if (S.view==='prazos'){ title = 'Prazos'; const n = itemsArr().filter(isOpenPrazo).length; sub = n+' em aberto'; }
   else if (S.view==='ajustes'){ title = 'Ajustes'; }
-  $('#topbar').innerHTML = `<button class="icon-btn side-open" data-act="side" title="Mostrar barra lateral" aria-label="Mostrar barra lateral"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 10l2 2-2 2"/></svg></button><h2>${title}${sub?`<small>${sub}</small>`:''}</h2><div class="tb-right">${right}${searchBox}${searchBtn}</div>`;
+  $('#topbar').innerHTML = `<button class="icon-btn side-open" data-act="side" title="Mostrar barra lateral" aria-label="Mostrar barra lateral"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15M13.5 10l2 2-2 2"/></svg></button><h2>${title}${sub?`<small>${sub}</small>`:''}</h2><div class="tb-right">${right}${searchBox}${searchBtn}${HUB?`<button class="icon-btn" data-act="hub" title="Trocar de app" aria-label="Trocar de app">${APPS_IC}</button>`:''}</div>`;
   const q = $('#q');
   q.addEventListener('input', e => {
     const was = !!S.q.trim(); S.q = e.target.value; const now = !!S.q.trim();
@@ -1097,7 +1232,7 @@ function pillHTML(o){
   return `<div class="pill ${it.done?'done':''}" data-open="${it.id}" data-drag="${it.id}" data-kind="main" style="--c:${c.color}" title="${tip}${it.done?' · feito':late?' · pendente':''}"><i class="pc ${it.done?'on':''} ${late?'late':''}" data-done="${it.id}">${CHK}</i>${tg}${it.time?`<em>${it.time}</em>`:''}<span>${esc(it.title)}${o.week&&it.note?`<small class="nt">${esc(it.note)}</small>`:''}</span></div>`;
 }
 function chipsHTML(){
-  return `<div class="chips m-only">${catsArr().map(c=>`<button class="chip ${S.prefs.hidden.includes(c.id)?'off':''}" data-togglecat="${c.id}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`).join('')}<button class="chip" data-act="newcat" style="color:var(--muted)">+ Nova categoria</button></div>`;
+  return `<div class="chips m-only">${PL.uid?`<button class="chip ${S.prefs.hidden.includes('__pl')?'off':''}" data-togglecat="__pl" style="--c:${PL_COR}"><i></i>Plantões</button>`:''}${catsArr().map(c=>`<button class="chip ${S.prefs.hidden.includes(c.id)?'off':''}" data-togglecat="${c.id}" style="--c:${c.color}"><i></i>${esc(c.name)}</button>`).join('')}<button class="chip" data-act="newcat" style="color:var(--muted)">+ Nova categoria</button></div>`;
 }
 
 /* ---------- Views ---------- */
@@ -1107,7 +1242,7 @@ function vHoje(){
   const today = occ(t);
   const late = vis.filter(isLate).sort((a,b)=>a.date.localeCompare(b.date));
   const week = [];
-  for (let i=1;i<=7;i++){ const d = iso(addDays(new Date(),i)); const o = occ(d).filter(x=>x.kind!=='mid'); if (o.length) week.push([d,o]); }
+  for (let i=1;i<=7;i++){ const d = iso(addDays(new Date(),i)); const o = occ(d).filter(x=>x.kind!=='mid'); if (o.length || plDay(d).length) week.push([d,o]); }
   const limit = iso(addDays(new Date(),7));
   const later = vis.filter(it => it.type==='prazo' && it.date > limit).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
   const openN = vis.filter(isOpenPrazo).length;
@@ -1119,10 +1254,10 @@ function vHoje(){
   sub.push(`${weekN} prazo${weekN===1?'':'s'} nos próximos 7 dias`, `${openN} em aberto`);
   let h = `<div class="wrap"><div class="today-card"><div class="lbl">Hoje</div><h3>${cap(longDate(t))}</h3>${nextLine}
     <div class="sub">${sub.join('<span class="dotsep" style="width:3px;height:3px;border-radius:50%;background:var(--faint)"></span>')}</div>
-    <div class="list">${today.length?today.map(o=>rowHTML(o.it,{kind:o.kind, when:o.it.time||''})).join(''):'<div class="empty">Nada marcado para hoje.</div>'}</div></div>`;
+    <div class="list">${today.length||plDay(t).length?plDay(t).map(p=>plRow(p)).join('')+today.map(o=>rowHTML(o.it,{kind:o.kind, when:o.it.time||''})).join(''):'<div class="empty">Nada marcado para hoje.</div>'}</div></div>`;
   if (late.length) h += `<div class="sec"><div class="sec-h danger"><h3>Pendentes de dias anteriores</h3><span>${late.length}</span></div><div class="list">${late.map(it=>rowHTML(it,{when:whenLabel(it.date)})).join('')}</div></div>`;
   h += `<div class="sec later"><div class="sec-h"><h3>Próximos 7 dias</h3></div>`;
-  h += week.length ? week.map(([d,o])=>{ const dd = parse(d); return `<div class="dayrow"><div class="daynum"><b>${dd.getDate()}</b><span>${SEM3[dd.getDay()]}</span><small>${MES3[dd.getMonth()]} ${dd.getFullYear()}</small></div><div class="list">${o.map(x=>rowHTML(x.it,{kind:x.kind, when:(x.it.time?x.it.time+' · ':'')+relLabel(d)+'<small>'+dateTag(d)+'</small>'})).join('')}</div></div>`; }).join('') : '<div class="list"><div class="empty">Semana livre.</div></div>';
+  h += week.length ? week.map(([d,o])=>{ const dd = parse(d); return `<div class="dayrow"><div class="daynum"><b>${dd.getDate()}</b><span>${SEM3[dd.getDay()]}</span><small>${MES3[dd.getMonth()]} ${dd.getFullYear()}</small></div><div class="list">${plDay(d).map(p=>plRow(p,{when:relLabel(d)+'<small>'+dateTag(d)+'</small>'})).join('')}${o.map(x=>rowHTML(x.it,{kind:x.kind, when:(x.it.time?x.it.time+' · ':'')+relLabel(d)+'<small>'+dateTag(d)+'</small>'})).join('')}</div></div>`; }).join('') : '<div class="list"><div class="empty">Semana livre.</div></div>';
   h += `</div>`;
   if (later.length) h += `<div class="sec later"><div class="sec-h"><h3>Prazos mais adiante</h3><span><button class="btn-text" style="height:auto;padding:0" data-view="prazos">Ver todos</button></span></div><div class="list">${later.map(it=>rowHTML(it,{when:whenLabel(it.date)})).join('')}</div></div>`;
   return h + '</div>';
@@ -1133,7 +1268,7 @@ function vCal(){
 }
 /* distribui os prazos de vários dias em até 3 "faixas" estáveis */
 function rangeLanes(from, to){
-  const list = itemsArr().filter(visible).filter(it => it.start && it.start < it.date && it.start <= to && it.date >= from).sort((a,b)=>a.start.localeCompare(b.start) || a.date.localeCompare(b.date));
+  const list = [...plFolgas().filter(f => f.start <= to && f.date >= from), ...itemsArr().filter(visible).filter(it => it.start && it.start < it.date && it.start <= to && it.date >= from)].sort((a,b)=>a.start.localeCompare(b.start) || a.date.localeCompare(b.date));
   const ends = [], lane = {};
   list.forEach(it => { let l = ends.findIndex(e => e < it.start); if (l === -1){ l = ends.length; ends.push(''); } ends[l] = it.date; lane[it.id] = l; });
   return {list: list.filter(it => lane[it.id] < 3), lane};
@@ -1144,13 +1279,13 @@ function barsHTML(day, R, rowStart, rowEnd){
   if (!here.length) return {html:'', ids:new Set()};
   const n = Math.max(...here.map(it => R.lane[it.id])) + 1, slots = Array(n).fill('<div class="bar gap"></div>');
   here.forEach(it => {
-    const c = cat(it.cat), isS = it.start===day, isE = it.date===day;
-    const cls = ['bar', isS?'bs':'', isE?'be':'', !isS&&!isE?'mid':'', it.done?'done':''].join(' ');
-    const tag = isS ? '<b>ABRE</b>' : isE ? '<b>FECHA</b>' : '';
-    const chk = isE ? `<i class="pc ${it.done?'on':''}" data-done="${it.id}">${CHK}</i>` : '';
+    const pf = !!it._plf, c = pf ? {color:PL_FOLGA, name:'Folga · Plantonista'} : cat(it.cat), isS = it.start===day, isE = it.date===day;
+    const cls = ['bar', isS?'bs':'', isE?'be':'', !isS&&!isE?'mid':'', it.done?'done':'', pf?'plf':''].join(' ');
+    const tag = pf ? '' : isS ? '<b>ABRE</b>' : isE ? '<b>FECHA</b>' : '';
+    const chk = isE && !pf ? `<i class="pc ${it.done?'on':''}" data-done="${it.id}">${CHK}</i>` : '';
     const lb = `<div class="lb">${chk}${tag}<span>${esc(it.short || it.title)}</span></div>`;
-    const drag = isS ? `data-drag="${it.id}" data-kind="start"` : isE ? `data-drag="${it.id}" data-kind="main"` : '';
-    slots[R.lane[it.id]] = `<div class="${cls}" data-r="${it.id}" data-open="${it.id}" ${drag} style="--c:${c.color}" title="${esc(c.name+' · '+it.title)} · ${ddmm(it.start)} → ${ddmm(it.date)}">${lb}</div>`;
+    const drag = pf ? '' : isS ? `data-drag="${it.id}" data-kind="start"` : isE ? `data-drag="${it.id}" data-kind="main"` : '';
+    slots[R.lane[it.id]] = `<div class="${cls}" data-r="${it.id}" ${pf?`data-plf="${it._plf}"`:`data-open="${it.id}"`} ${drag} style="--c:${c.color}" title="${esc(c.name+' · '+it.title)} · ${ddmm(it.start)} → ${ddmm(it.date)}">${lb}</div>`;
   });
   return {html:`<div class="bars">${slots.join('')}</div>`, ids:new Set(here.map(it=>it.id))};
 }
@@ -1167,17 +1302,17 @@ function vMonth(){
     const rl = barsHTML(s, RL, iso(addDays(d, -d.getDay())), iso(addDays(d, 6-d.getDay())));
     const o = occ(s);
     const main = o.filter(x=>x.kind!=='mid' && !rl.ids.has(x.it.id));
-    const show = main.slice(0,3);
+    const pls = plDay(s), show = main.slice(0, Math.max(0, 3 - pls.length)), mais = main.length - show.length;
     const cls = ['cell', d.getMonth()!==m?'out':'', s<t?'past':'', s===t?'today':'', s===S.sel?'sel':''].join(' ');
-    h += `<div class="${cls}" data-cell="${s}"><div class="dn">${d.getDate()}</div>${rl.html}${show.map(pillHTML).join('')}${main.length>3?`<div class="more">+${main.length-3} mais</div>`:''}
-      <div class="dots">${main.slice(0,6).map(x=>`<i class="${x.kind==='start'?'ring':x.it.done?'done':isLate(x.it)?'late':''}" style="--c:${cat(x.it.cat).color}"></i>`).join('')}</div></div>`;
+    h += `<div class="${cls}" data-cell="${s}"><div class="dn">${d.getDate()}</div>${rl.html}${pls.map(plPill).join('')}${show.map(pillHTML).join('')}${mais>0?`<div class="more">+${mais} mais</div>`:''}
+      <div class="dots">${pls.map(()=>'<i class="pl"></i>').join('')}${main.slice(0,Math.max(0,6-pls.length)).map(x=>`<i class="${x.kind==='start'?'ring':x.it.done?'done':isLate(x.it)?'late':''}" style="--c:${cat(x.it.cat).color}"></i>`).join('')}</div></div>`;
   }
   h += `</div>`;
   // Lista do dia selecionado (sempre visível no celular; no computador também, abaixo da grade)
   if (parse(S.sel).getMonth()!==m) return h;
   const so = occ(S.sel).sort((a,b) => (!!(b.it.start && b.it.start < b.it.date)) - (!!(a.it.start && a.it.start < a.it.date)));
   h += `<div class="dlist-h"><h3>${cap(longDate(S.sel))}</h3><button data-newon="${S.sel}">Adicionar</button></div>
-        <div class="list">${so.length?so.map(x=>rowHTML(x.it,{kind:x.kind, day:S.sel, when:x.it.time||'', drag:x.kind!=='mid'})).join(''):'<div class="empty">Nenhum compromisso neste dia.</div>'}</div>
+        <div class="list">${(()=>{ const pd = plDay(S.sel); return pd.length||so.length ? pd.map(p=>plRow(p)).join('') + so.map(x=>rowHTML(x.it,{kind:x.kind, day:S.sel, when:x.it.time||'', drag:x.kind!=='mid'})).join('') : '<div class="empty">Nenhum compromisso neste dia.</div>'; })()}</div>
         <p class="kbd" style="margin-top:10px">Para mudar a data, arraste o compromisso para outro dia${'ontouchstart' in window?' (toque e segure)':''}.</p>`;
   return h;
 }
@@ -1187,7 +1322,7 @@ function vWeek(){
   const RL = rangeLanes(iso(a), iso(addDays(a,6)));
   for (let i=0;i<7;i++){
     const d = addDays(a,i), s = iso(d), rl = barsHTML(s, RL, iso(a), iso(addDays(a,6))), o = occ(s).filter(x=>x.kind!=='mid' && !rl.ids.has(x.it.id));
-    h += `<div class="wcol ${s===t?'today':''} ${s<t?'past':''}" data-cell="${s}"><div class="wh"><b>${d.getDate()}</b><span>${SEM3[d.getDay()]}</span></div>${rl.html}<div class="items">${o.map(x=>pillHTML({...x, week:true})).join('')}</div></div>`;
+    h += `<div class="wcol ${s===t?'today':''} ${s<t?'past':''}" data-cell="${s}"><div class="wh"><b>${d.getDate()}</b><span>${SEM3[d.getDay()]}</span></div>${rl.html}<div class="items">${plDay(s).map(plPill).join('')}${o.map(x=>pillHTML({...x, week:true})).join('')}</div></div>`;
   }
   return h + '</div>';
 }
@@ -1235,6 +1370,7 @@ function vAjustes(){
   <div class="card"><h4>Aparência</h4>
     <div class="srow"><div class="grow">Tema</div><div class="seg"><button class="${th==='auto'?'on':''}" data-theme="auto">Automático</button><button class="${th==='light'?'on':''}" data-theme="light">Claro</button><button class="${th==='dark'?'on':''}" data-theme="dark">Escuro</button></div></div>
   </div>
+  ${plCardHTML()}
   ${notifCardHTML()}
   <div class="card"><h4>Agenda do celular</h4>
     <div class="srow"><div class="grow">Exportar para Google ou Apple Agenda<div class="sub">Gera um arquivo .ics com os prazos e compromissos futuros, com alerta às 9h do dia anterior.</div></div><button class="btn-ghost" data-act="ics">Exportar</button></div>
@@ -1242,6 +1378,7 @@ function vAjustes(){
   <div class="card"><h4>Dados</h4>
     <div class="srow"><div class="grow">Sincronização<div class="sub">${{ok:'Ativa: alterações aparecem em todos os aparelhos.',offline:'Sem conexão no momento. As alterações são enviadas ao reconectar.',conectando:'Conectando…',local:'Firebase ainda não configurado. Os dados ficam só neste aparelho.',erro:'Não foi possível conectar ao servidor.'}[S.sync]}${S.lastSync?` Última sincronização: ${new Date(S.lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`:''}${Object.keys(pend()).length?` ${Object.keys(pend()).length} alteração(ões) aguardando envio.`:''}</div>${S.syncErr?`<div class="sub" style="color:var(--danger);margin-top:4px">${esc(S.syncErr)}</div>`:''}</div><button class="btn-ghost" data-act="syncnow">Sincronizar agora</button></div>
     <div class="srow"><div class="grow">Backup<div class="sub">Salvar ou restaurar uma cópia de todos os dados.</div></div><button class="btn-ghost" data-act="export">Salvar</button><button class="btn-ghost" data-act="import">Restaurar</button></div>
+    ${HUB?`<div class="srow"><div class="grow">Trocar de app<div class="sub">Volta para a tela de escolha (Agenda ou Plantonista).</div></div><button class="btn-ghost" data-act="hub">Trocar</button></div>`:''}
     <div class="srow"><div class="grow">Usuário<div class="sub">${USER} · versão ${APP_VERSION}</div></div><button class="btn-text danger" data-act="logout">Sair</button></div>
   </div>
   <p class="kbd" style="padding:4px 2px 0">Atalhos no computador: N novo compromisso · T hoje · ← → navegar · Shift+Enter salvar · Esc fechar</p>
@@ -1294,6 +1431,7 @@ function openEditor(id, preset={}){
   const s = openModal(`
     <div class="m-h"><h3>${ex?'Editar':'Novo compromisso'}</h3><button class="icon-btn" data-x aria-label="Fechar">${I.x}</button></div>
     <div class="m-b">
+      ${ex ? '' : `<div class="f"><div class="seg full"><button type="button" class="on">Compromisso</button><button type="button" data-plnew style="color:${PL_COR}">Plantão</button></div><div class="hint" style="margin-top:6px">Plantões são criados no Plantonista e aparecem aqui sozinhos.</div></div>`}
       <div class="f"><input class="in title" id="eTitle" placeholder="Título" value="${esc(it.title)}"></div>
       <div class="f"><div style="display:flex;align-items:baseline;justify-content:space-between"><label class="l">Categoria</label><button type="button" class="btn-text" data-newcat style="height:auto;padding:0;font-size:12.5px">+ Nova categoria</button></div><div class="catpick" id="eCat"></div>
         <div class="newcat hidden" id="eNewCat"><input class="in" id="eNcName" placeholder="Nome da nova categoria"><div class="palette" id="eNcPal" style="margin-top:10px"></div>${PAL_HINT}<div id="eNcPrev"></div><div class="row2"><span style="flex:1"></span><button type="button" class="btn-text" id="eNcCancel">Cancelar</button><button type="button" class="btn-primary" id="eNcOk" style="height:36px">Criar categoria</button></div></div></div>
@@ -1377,6 +1515,7 @@ function openEditor(id, preset={}){
     putItem(out); closeModal(); toast(ex?'Alterações salvas':'Compromisso criado');
   };
   q('[data-save]').onclick = save;
+  { const pn = q('[data-plnew]'); if (pn) pn.onclick = () => { const d = q('#eDate').value || it.date; closeModal(true); location.href = PL_URL + '?novo=' + d; }; }
   if (ex) q('[data-dup]').onclick = () => { closeModal(true); openEditor(null, {copy:{...ex, id:uid(), done:false, title:ex.title}}); };
   if (ex) q('[data-del]').onclick = () => confirmBox('Excluir compromisso', `"${esc(ex.title)}" será removido de todos os aparelhos${ex.repeat&&ex.repeat.freq?', em todas as repetições':''}.`, 'Excluir', () => { const old = delItem(ex.id); toast('Compromisso excluído', 'Desfazer', () => putItem(old)); });
   s.addEventListener('keydown', e => {
@@ -1776,6 +1915,8 @@ document.addEventListener('click', e => {
   const mh = t.closest('[data-month]'); if (mh){ const k = mh.dataset.month; S.openMonths.has(k) ? S.openMonths.delete(k) : S.openMonths.add(k); renderView(); return; }
   const fold = t.closest('[data-fold]'); if (fold){ const k = fold.dataset.fold; S.prefs[k] = !S.prefs[k]; savePrefs(); renderMini(); renderCats(); return; }
   const v = t.closest('[data-view]'); if (v){ setView(v.dataset.view); return; }
+  const plc = t.closest('[data-pl]'); if (plc){ plDetail(plc.dataset.pl); return; }
+  const plf = t.closest('[data-plf]'); if (plf){ plFolga(plf.dataset.plf); return; }
   const open = t.closest('[data-open]'); if (open){ openDetail(open.dataset.open); return; }
   const day = t.closest('[data-day]'); if (day){ S.sel = day.dataset.day; const d = parse(S.sel); S.cursor = new Date(d.getFullYear(), d.getMonth(), 1); S.weekRef = d; if (S.view!=='cal') S.view='cal'; S.q=''; render(); return; }
   const cell = t.closest('[data-cell]');
@@ -1797,6 +1938,10 @@ document.addEventListener('click', e => {
   const a = t.closest('[data-act]'); if (!a) return;
   ({
     new: () => openEditor(null, {date: S.view==='cal' ? S.sel : todayIso()}),
+    hub: () => { location.href = '/'; },
+    plin: () => plLogin(),
+    plopen: () => { location.href = PL_URL; },
+    plout: () => confirmBox('Desconectar Plantonista', 'Os plantões saem da Agenda. Isso também sai da sua conta do Plantonista neste aparelho (seus dados continuam salvos).', 'Desconectar', () => { if (PLF) PLF.au.signOut(PLF.auth); }),
     prev: () => shift(-1), next: () => shift(1), today: goToday,
     side: () => { S.prefs.sideOff = !S.prefs.sideOff; savePrefs(); applySide(); },
     allcats: () => { S.prefs.hidden = []; savePrefs(); render(); },
@@ -1841,7 +1986,7 @@ function start(){
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   if (!S.cats || !Object.keys(S.cats).length) S.cats = Object.fromEntries(DEFAULT_CATS.map(c=>[c.id,c]));
   if (!S.items) S.items = FIREBASE_CONFIG ? {} : buildSeed();
-  persist(); applySide(); render(); initSync();
+  persist(); applySide(); render(); initSync(); plInit();
   if (!FIREBASE_CONFIG){ migrateNotes(); migrateCatColors(); }
   if (Object.keys(S.items).length) handleParams(); else setTimeout(handleParams, 1800);
   // atualiza "hoje" quando o dia vira ou o app volta ao primeiro plano
