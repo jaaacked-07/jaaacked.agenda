@@ -568,7 +568,7 @@ const FIREBASE_CONFIG_REAL = {
 
 const FIREBASE_CONFIG = (location.hostname==="localhost") ? null : FIREBASE_CONFIG_REAL;
 const USER = 'jaaacked';
-const APP_VERSION = '24';
+const APP_VERSION = '25';
 /* chave pública do Web Push (cópia de segurança; o app também busca no Firestore) */
 const PUSH_PUBLIC_KEY = '';
 const NOTIF_DEFAULT = {enabled:true, morning:'07:30', evening:'20:00', ahead:'09:00', reminders:['11:00','15:00','18:00','21:00'], muted:[]};
@@ -819,7 +819,9 @@ function expandSeries(it){
    Criar, editar e marcar pagamento continua no Plantonista.
    ========================================================= */
 const PL_CFG = { apiKey:"AIzaSyArHABRbjIZi4XfnXoz94JMLbn6wP5SaSQ", authDomain:"plantonista-87e46.firebaseapp.com", projectId:"plantonista-87e46", storageBucket:"plantonista-87e46.firebasestorage.app", messagingSenderId:"584723414839", appId:"1:584723414839:web:eba7a0bac2e1c2d7e3e4b2" };
-const PL_URL = '/plantonista/', PL_COR = '#6B2BD6', PL_FOLGA = '#8C8799', PL_DOM = '@plantonista.app';
+// dentro da Central (jaaacked.central) os dois apps moram juntos; no link solto, cada um no seu endereço
+const CENTRAL = '/jaaacked.central/', NA_CENTRAL = location.pathname.startsWith(CENTRAL);
+const PL_URL = NA_CENTRAL ? CENTRAL + 'plantonista/' : '/plantonista/', PL_COR = '#6B2BD6', PL_FOLGA = '#8C8799', PL_DOM = '@plantonista.app';
 const HUB = (() => { try { return localStorage.getItem('hub.on') === '1'; } catch(e){ return false; } })(); // aberto pela página inicial
 const PL = Object.assign({ uid:null, user:'', plantoes:[], locais:[], modelos:[], ferias:[], cfg:{} }, load('pl', {}), { ready:false, err:'' });
 let PLF = null, plT = null;
@@ -1950,7 +1952,7 @@ document.addEventListener('click', e => {
   const a = t.closest('[data-act]'); if (!a) return;
   ({
     new: () => openEditor(null, {date: S.view==='cal' ? S.sel : todayIso()}),
-    hub: () => { location.href = '/'; },
+    hub: () => { location.href = CENTRAL; },
     plin: () => plLogin(),
     pleye: () => { const h = S.prefs.hidden, on = h.includes('__pl'); S.prefs.hidden = on ? h.filter(x => x !== '__pl') : [...h, '__pl']; savePrefs(); render(); toast(on ? 'Plantões visíveis' : 'Plantões ocultos'); },
     plopen: () => { location.href = PL_URL; },
