@@ -1,4 +1,8 @@
-const VERSION = 'agenda-v25';
+const VERSION = 'agenda-v26';
+// cache com nome único por endereço: a Agenda/Plantonista solto e a cópia dentro da Central ficam no mesmo site
+// e não podem apagar o cache um do outro (nem o dos outros apps do site)
+const CACHE = VERSION + '|' + self.registration.scope;
+const MEU = k => k.startsWith('agenda-') && (k.endsWith('|' + self.registration.scope) || !k.includes('|'));
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png'];
 
 const FIREBASE_CONFIG = {
@@ -69,12 +73,12 @@ self.addEventListener('notificationclick', e => {
 /* ---------- Cache offline ---------- */
 self.addEventListener('install', e => {
   // cache: 'reload' garante que a cópia salva é a versão nova (e não uma antiga guardada pelo navegador)
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => MEU(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -88,7 +92,7 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     // versão mais nova da internet (até 3,5 s); se a internet estiver lenta ou ausente, abre a cópia salva
     e.respondWith((async () => {
-      const c = await caches.open(VERSION);
+      const c = await caches.open(CACHE);
       const net = fetch(req, { cache: 'no-store' }).then(r => { if (r && r.ok) c.put('./index.html', r.clone()); return r; });
       const timeout = new Promise(res => setTimeout(() => res(null), 3500));
       try {
@@ -105,7 +109,7 @@ self.addEventListener('fetch', e => {
   const cacheable = url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
   if (!cacheable) return;
   e.respondWith(
-    caches.open(VERSION).then(async c => {
+    caches.open(CACHE).then(async c => {
       const hit = await c.match(req);
       const net = fetch(req).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; }).catch(() => hit);
       return hit || net;
