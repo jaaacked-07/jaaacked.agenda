@@ -1,4 +1,4 @@
-const VERSION = 'agenda-v26';
+const VERSION = 'agenda-v27';
 // cache com nome único por endereço: a Agenda/Plantonista solto e a cópia dentro da Central ficam no mesmo site
 // e não podem apagar o cache um do outro (nem o dos outros apps do site)
 const CACHE = VERSION + '|' + self.registration.scope;
